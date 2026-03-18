@@ -1,0 +1,135 @@
+-- Universal Roblox ESP Script
+-- Works on most games by targeting player models
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+
+local LocalPlayer = Players.LocalPlayer
+local ESPObjects = {}
+
+-- ESP Settings
+local ESP_COLOR = Color3.fromRGB(255, 0, 0) -- Red
+local ESP_TRANSPARENCY = 0.7
+local TEAM_CHECK = false -- Set to true to only ESP enemies
+
+-- Create ESP for a player
+local function createESP(player)
+    if player == LocalPlayer or not player.Character then return end
+    
+    local character = player.Character or player.CharacterAdded:Wait()
+    local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+    local humanoid = character:WaitForChild("Humanoid")
+    
+    -- Head billboard for name and distance
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP"
+    billboard.Parent = humanoidRootPart
+    billboard.Adornee = humanoidRootPart
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.AlwaysOnTop = true
+    
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = player.Name
+    nameLabel.TextColor3 = Color3.new(1, 1, 1)
+    nameLabel.TextStrokeTransparency = 0
+    nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    nameLabel.Font = Enum.Font.SourceSansBold
+    nameLabel.TextSize = 16
+    nameLabel.Parent = billboard
+    
+    local distLabel = Instance.new("TextLabel")
+    distLabel.Size = UDim2.new(1, 0, 0.5, 0)
+    distLabel.Position = UDim2.new(0, 0, 0.5, 0)
+    distLabel.BackgroundTransparency = 1
+    distLabel.Text = "0m"
+    distLabel.TextColor3 = Color3.new(1, 1, 1)
+    distLabel.TextStrokeTransparency = 0
+    distLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    distLabel.Font = Enum.Font.SourceSans
+    distLabel.TextSize = 14
+    distLabel.Parent = billboard
+    
+    -- Box highlight
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = "ESPBox"
+    box.Parent = humanoidRootPart
+    box.Adornee = humanoidRootPart
+    box.Size = character:GetExtentsSize() + Vector3.new(0.5, 0.5, 0.5)
+    box.Color3 = ESP_COLOR
+    box.Transparency = ESP_TRANSPARENCY
+    box.AlwaysOnTop = true
+    box.ZIndex = 0
+    box.Visible = true
+    
+    -- Store ESP objects
+    ESPObjects[player] = {
+        billboard = billboard,
+        nameLabel = nameLabel,
+        distLabel = distLabel,
+        box = box
+    }
+end
+
+-- Update ESP positions and distance
+local function updateESP()
+    for player, esp in pairs(ESPObjects) do
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local humanoidRootPart = player.Character.HumanoidRootPart
+            local distance = math.floor((LocalPlayer.Character.HumanoidRootPart.Position - humanoidRootPart.Position).Magnitude)
+            
+            esp.distLabel.Text = distance .. "m"
+            
+            -- Team check
+            if TEAM_CHECK and player.Team == LocalPlayer.Team then
+                esp.box.Color3 = Color3.fromRGB(0, 255, 0) -- Green for teammates
+            else
+                esp.box.Color3 = ESP_COLOR -- Red for enemies
+            end
+            
+            esp.box.Size = player.Character:GetExtentsSize() + Vector3.new(0.5, 0.5, 0.5)
+        end
+    end
+end
+
+-- Clean up ESP when player leaves
+local function removeESP(player)
+    if ESPObjects[player] then
+        ESPObjects[player].billboard:Destroy()
+        ESPObjects[player] = nil
+    end
+end
+
+-- Initialize ESP for all players
+local function initESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            createESP(player)
+        end
+    end
+end
+
+-- Connect events
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
+        wait(0.1) -- Small delay for character to fully load
+        createESP(player)
+    end)
+end)
+
+Players.PlayerRemoving:Connect(removeESP)
+LocalPlayer.CharacterAdded:Connect(function()
+    wait(1) -- Wait for local player to respawn
+    initESP()
+end)
+
+-- Update loop
+RunService.Heartbeat:Connect(updateESP)
+
+-- Initial setup
+initESP()
+
+print("Universal ESP loaded - Targets all players with boxes, names, and distance")
